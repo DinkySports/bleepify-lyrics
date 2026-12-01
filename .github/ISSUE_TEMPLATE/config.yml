@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with the app or extension itself
+    url: https://github.com/DinkySports/bleepify/issues
+    about: Crashes, settings, installing. This repo is only for song timings.

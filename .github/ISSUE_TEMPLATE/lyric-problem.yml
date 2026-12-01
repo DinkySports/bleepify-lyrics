@@ -1,0 +1,56 @@
+name: Lyric timing problem
+description: A swear got through, a clean word was muted, or the timing is off for a song.
+title: "[Lyric problem] "
+labels: ["lyric-problem", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make Bleepify better for everyone. Fields are filled in by the app when you use **Report a problem**; add anything else you noticed.
+        Please don't paste song lyrics here; describe the moment instead (time and the word).
+  - type: input
+    id: song
+    attributes:
+      label: Song title
+    validations:
+      required: true
+  - type: input
+    id: artist
+    attributes:
+      label: Artist
+    validations:
+      required: true
+  - type: input
+    id: duration
+    attributes:
+      label: Song length
+      description: Helps tell versions apart (album, radio edit, music video).
+  - type: input
+    id: problem
+    attributes:
+      label: What happened
+      description: "For example: Swear not muted, Muted too early, Muted too late, Clean word muted, Wrong version of the lyrics"
+    validations:
+      required: true
+  - type: input
+    id: at
+    attributes:
+      label: Time in the song
+      description: Roughly when it happened (m:ss).
+  - type: input
+    id: word
+    attributes:
+      label: The word (optional)
+      description: Censor it if you like, e.g. f***.
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+  - type: input
+    id: key
+    attributes:
+      label: Song key (filled in by the app)
+  - type: input
+    id: app
+    attributes:
+      label: App and version (filled in by the app)
