@@ -1,6 +1,6 @@
 # Bleepify Lyrics
 
-Shared word timings for [Bleepify](https://github.com/DinkySports/bleepify), which mutes swears in YouTube Music on Chrome and Android.
+Shared word timings for [Bleepify](https://github.com/DinkySports/bleepify), which mutes swears in YouTube Music and Spotify on Chrome and Android.
 
 The Bleepify app and extension download these timings so that every user gets exact, hand-checked mute points, not only the people who recorded a song themselves.
 
