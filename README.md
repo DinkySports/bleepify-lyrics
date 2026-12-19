@@ -19,6 +19,10 @@ This repo holds **timings only**. Each record lists, for each line of a song:
 
 The app lays these times back onto the lyrics it already gets from LRCLIB or YouTube Music by matching fingerprints. Song lyrics are copyrighted, so pull requests that add lyric text are rejected by the checks.
 
+## Fix requests ("Missed one")
+
+When a listener presses **Missed one** (Android) or **Alt+Shift+B** (Chrome), the app sends the song to a small relay ([`relay/`](relay/)), which opens an issue here labelled `missed-one` (one per song, one line per tap). The maintainer's PC picks those up, records the whole song, checks all of it for swears (including ones the lyrics leave out) and commits the fixed timings here with `Fixes #N`, which closes the issue. Please don't edit the hidden `bleepify-request` / `bleepify-report` lines in those issues.
+
 ## Reporting a problem
 
 Use **Report a problem** in the Bleepify popup (Chrome) or app (Android). It opens a prefilled issue here with the song, its length and the moment it went wrong. You can also [open one directly](../../issues/new/choose).
