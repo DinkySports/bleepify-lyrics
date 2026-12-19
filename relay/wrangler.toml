@@ -6,11 +6,21 @@ compatibility_date = "2025-12-01"
 
 [vars]
 REPO = "DinkySports/bleepify-lyrics"
+# At most this many new songs (issues) a day across everyone. Taps for songs that already have
+# an open issue still count; others are kept by the apps and sent again later.
+DAILY_NEW = "200"
 
-# At most 10 taps a minute from one address (Workers rate limiting, free plan included)
+# At most 1 tap a minute from one address (Workers rate limiting, free plan included). The apps
+# keep a refused tap and send it again later, so nothing is lost.
 [[ratelimits]]
 name = "LIMITER"
 namespace_id = "1001"
-simple = { limit = 10, period = 60 }
+simple = { limit = 1, period = 60 }
+
+# Counter for the daily cap. Create it once with `npx wrangler kv namespace create CAP` and paste
+# the id it prints here (without it the relay still works, just with no daily cap).
+[[kv_namespaces]]
+binding = "CAP"
+id = "PASTE-THE-ID-FROM-wrangler-kv-namespace-create""
 
 # Secret (not in this file): GITHUB_TOKEN, set with `npx wrangler secret put GITHUB_TOKEN`
