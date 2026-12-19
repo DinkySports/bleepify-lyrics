@@ -4,7 +4,9 @@ Listeners don't have GitHub logins, so when someone taps **Missed one** the app 
 
 The Bleepify program on the PC (see `align/README.txt` in the main repo) picks those issues up, records the whole song in YouTube Music, checks all of it for swears (including ones the lyrics leave out), fixes the timings and pushes them to `songs/`. The commit says `Fixes #N`, so the issue closes itself, and the apps get the new timings on their next update.
 
-**What a tap sends:** song title, artist, length, the moment in the song (if known), the nearest swear word the app expected (if any), whether that song had exact or estimated timing, and the app version. Nothing about the listener. The IP address is only used for the rate limit (10 taps a minute) and is never stored or posted.
+**What a tap sends:** song title, artist, length, the moment in the song (if known), the nearest swear word the app expected (if any), whether that song had exact or estimated timing, and the app version. Nothing about the listener. The IP address is only used for the rate limit (1 tap a minute) and is never stored or posted.
+
+**Limits:** 1 tap a minute from one address, at most 200 new songs (issues) a day across everyone, and at most 25 reports on one song. A tap that's refused for a limit is kept by the app and sent again later.
 
 ## Set it up (once, about 10 minutes, free)
 
@@ -17,6 +19,7 @@ The Bleepify program on the PC (see `align/README.txt` in the main repo) picks t
    ```
    cd relay
    npx wrangler login
+   npx wrangler kv namespace create CAP     (paste the id it prints into wrangler.toml, under [[kv_namespaces]])
    npx wrangler deploy
    npx wrangler secret put GITHUB_TOKEN     (paste the token from step 1)
    ```
@@ -31,7 +34,7 @@ Check it: `curl https://bleepify-relay.<you>.workers.dev/` should answer `{"ok":
 |---|---|
 | `worker.js` | The worker: checks each tap, finds or opens the song's issue, adds the report |
 | `worker.test.js` | `node relay/worker.test.js` (GitHub is faked, no network); runs in the publish workflow |
-| `wrangler.toml` | Cloudflare settings (name, rate limit) |
+| `wrangler.toml` | Cloudflare settings (name, rate limit, daily cap) |
 | `url.txt` | The deployed address, published to the apps (absent until you deploy) |
 
 The PC reads each issue's hidden `<!-- bleepify-request {...} -->` and `<!-- bleepify-report {...} -->` lines, so please don't edit those out.

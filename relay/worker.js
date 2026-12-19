@@ -16,6 +16,20 @@ export const REPO_DEFAULT = 'DinkySports/bleepify-lyrics';
 export const LABEL = 'missed-one';
 const MAX_REPORTS_PER_ISSUE = 25; // after this many, more taps add nothing new
 const DUR_TOL = 3;                 // seconds: the same version of a song
+const DAILY_NEW_DEFAULT = 200;     // new songs (issues) a day across everyone; DAILY_NEW in wrangler.toml
+
+/** How many new issues were opened today (UTC), and a way to count one more. Needs the CAP
+ *  KV namespace; without it there's no daily cap. KV is eventually consistent, so the cap is
+ *  approximate (a burst can go a little over), which is fine for this. */
+function dailyCap(env) {
+  if (!env.CAP) return null;
+  const key = 'new:' + new Date().toISOString().slice(0, 10);
+  const limit = Number(env.DAILY_NEW) || DAILY_NEW_DEFAULT;
+  return {
+    async full() { return Number(await env.CAP.get(key) || 0) >= limit; },
+    async add() { await env.CAP.put(key, String(Number(await env.CAP.get(key) || 0) + 1), { expirationTtl: 3 * 86400 }); }
+  };
+}
 
 const clean = (s, n) => String(s == null ? '' : s)
   .normalize('NFC')
@@ -124,7 +138,11 @@ export default {
     try {
       const open = await findOpen(env, repo, r);
       if (!open) {
+        const cap = dailyCap(env);
+        // over today's limit: "slow down", so the apps keep the tap and send it again later
+        if (cap && await cap.full()) return reply(429, { error: 'daily limit of new songs reached; try again tomorrow' });
         const i = await gh(env, `/repos/${repo}/issues`, { method: 'POST', body: JSON.stringify(issueFor(r)) });
+        if (cap) await cap.add();
         return reply(200, { ok: true, issue: i.number, created: true });
       }
       if (open.comments >= MAX_REPORTS_PER_ISSUE) return reply(200, { ok: true, issue: open.number, full: true });

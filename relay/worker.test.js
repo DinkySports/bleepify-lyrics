@@ -38,5 +38,18 @@ issues[0].comments = 25;
 r = await (await post(good)).json();
 assert.equal(r.full, true);
 assert.equal((await post({ nope: 1 })).status, 400);
+// daily cap on new songs
+const store = new Map();
+const kv = { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } };
+const capEnv = { GITHUB_TOKEN: 't', CAP: kv, DAILY_NEW: '2' };
+const postCap = b => worker.fetch(new Request('https://relay.example/missed', { method: 'POST', body: JSON.stringify(b) }), capEnv);
+issues = [];
+assert.equal((await postCap({ ...good, key: 'a|x' })).status, 200);
+issues = [];
+assert.equal((await postCap({ ...good, key: 'b|x' })).status, 200);
+issues = [];
+assert.equal((await postCap({ ...good, key: 'c|x' })).status, 429, 'third new song today is refused');
+issues = [{ number: 9, comments: 0, body: issueFor(validate({ ...good, key: 'd|x' }).req).body }];
+assert.equal((await postCap({ ...good, key: 'd|x' })).status, 200, 'a song with an open issue still counts');
 assert.equal((await worker.fetch(new Request('https://relay.example/missed', { method: 'POST', body: '{}' }), {})).status, 503);
 console.log('relay tests OK');
