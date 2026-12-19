@@ -6,11 +6,16 @@ compatibility_date = "2025-12-01"
 
 [vars]
 REPO = "DinkySports/bleepify-lyrics"
+# New fix requests (songs) a day, everyone together; more taps for new songs wait until tomorrow
+DAILY_NEW_LIMIT = "200"
 
-# At most 10 taps a minute from one address (Workers rate limiting, free plan included)
+# At most 1 tap a minute from one address (Workers rate limiting, free plan included); the apps keep a refused tap and retry it later
 [[ratelimits]]
 name = "LIMITER"
 namespace_id = "1001"
-simple = { limit = 10, period = 60 }
+simple = { limit = 1, period = 60 }
 
-# Secret (not in this file): GITHUB_TOKEN, set with `npx wrangler secret put GITHUB_TOKEN`
+# Secrets (not in this file), set with `npx wrangler secret put <NAME>`:
+#   GITHUB_TOKEN  the issues-only token
+#   APP_KEY       the same text as relay/key.txt (taps without it are refused; unset = not checked)
+
