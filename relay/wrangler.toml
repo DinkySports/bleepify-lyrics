@@ -1,0 +1,16 @@
+# Cloudflare Worker that turns "Missed one" taps into fix requests (issues) on this repo.
+# Deploy: see README.md in this folder.
+name = "bleepify-relay"
+main = "worker.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+REPO = "DinkySports/bleepify-lyrics"
+
+# At most 10 taps a minute from one address (Workers rate limiting, free plan included)
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# Secret (not in this file): GITHUB_TOKEN, set with `npx wrangler secret put GITHUB_TOKEN`
