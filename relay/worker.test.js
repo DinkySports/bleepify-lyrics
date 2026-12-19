@@ -20,8 +20,10 @@ assert.ok(iss.body.includes('"word":"pussy"'), 'the hidden line keeps it for the
 // fake GitHub
 const calls = [];
 let issues = [];
+let openedToday = 0;
 globalThis.fetch = async (url, init) => {
   const u = new URL(url); calls.push([init && init.method || 'GET', u.pathname]);
+  if (u.pathname === '/search/issues') return new Response(JSON.stringify({ total_count: openedToday }), { status: 200 });
   if (u.pathname.endsWith('/issues') && (!init || !init.method)) return new Response(JSON.stringify(issues), { status: 200 });
   if (u.pathname.endsWith('/issues')) { const b = JSON.parse(init.body); const i = { number: 7, body: b.body, comments: 0 }; issues.push(i); return new Response(JSON.stringify(i), { status: 201 }); }
   if (u.pathname.endsWith('/comments')) return new Response('{}', { status: 201 });
@@ -38,18 +40,33 @@ issues[0].comments = 25;
 r = await (await post(good)).json();
 assert.equal(r.full, true);
 assert.equal((await post({ nope: 1 })).status, 400);
-// daily cap on new songs
-const store = new Map();
-const kv = { get: async k => store.get(k) ?? null, put: async (k, v) => { store.set(k, v); } };
-const capEnv = { GITHUB_TOKEN: 't', CAP: kv, DAILY_NEW: '2' };
-const postCap = b => worker.fetch(new Request('https://relay.example/missed', { method: 'POST', body: JSON.stringify(b) }), capEnv);
-issues = [];
-assert.equal((await postCap({ ...good, key: 'a|x' })).status, 200);
-issues = [];
-assert.equal((await postCap({ ...good, key: 'b|x' })).status, 200);
-issues = [];
-assert.equal((await postCap({ ...good, key: 'c|x' })).status, 429, 'third new song today is refused');
-issues = [{ number: 9, comments: 0, body: issueFor(validate({ ...good, key: 'd|x' }).req).body }];
-assert.equal((await postCap({ ...good, key: 'd|x' })).status, 200, 'a song with an open issue still counts');
 assert.equal((await worker.fetch(new Request('https://relay.example/missed', { method: 'POST', body: '{}' }), {})).status, 503);
+
+// daily limit on new songs (everyone together); taps for songs already open still go through
+issues = []; openedToday = 200;
+const created = calls.filter(c => c[0] === 'POST' && c[1].endsWith('/issues')).length;
+let res = await post(good);
+assert.equal(res.status, 429, 'no new song past the daily limit');
+assert.equal(calls.filter(c => c[0] === 'POST' && c[1].endsWith('/issues')).length, created);
+res = await worker.fetch(new Request('https://relay.example/missed', { method: 'POST', body: JSON.stringify(good) }), { ...env, DAILY_NEW_LIMIT: '500' });
+assert.equal(res.status, 200, 'the limit can be raised in wrangler.toml');
+openedToday = 1000; issues[0].comments = 0;
+assert.equal((await post({ ...good, at: 80 })).status, 200, 'an already open song still takes reports');
+openedToday = 0;
+
+// app key: refused without it once APP_KEY is set; CORS lets the extension send the header
+const keyed = { ...env, APP_KEY: 'k3y-for-the-apps-1234' };
+const send = (h) => worker.fetch(new Request('https://relay.example/missed', { method: 'POST', headers: h, body: JSON.stringify(good) }), keyed);
+assert.equal((await send({})).status, 403);
+assert.equal((await send({ 'X-Bleepify-Key': 'wrong-key-for-the-app' })).status, 403);
+assert.equal((await send({ 'X-Bleepify-Key': 'k3y-for-the-apps-1234' })).status, 200);
+const pre = await worker.fetch(new Request('https://relay.example/missed', { method: 'OPTIONS' }), keyed);
+assert.ok(pre.headers.get('Access-Control-Allow-Headers').includes('X-Bleepify-Key'));
+
+// one address: the limiter is asked for each tap and a refusal is "slow down"
+let asked = 0;
+const limited = { ...env, LIMITER: { limit: async () => ({ success: ++asked < 2 }) } };
+const tap = () => worker.fetch(new Request('https://relay.example/missed', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify(good) }), limited);
+assert.equal((await tap()).status, 200);
+assert.equal((await tap()).status, 429);
 console.log('relay tests OK');

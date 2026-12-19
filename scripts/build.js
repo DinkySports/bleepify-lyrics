@@ -59,7 +59,12 @@ if (errors.length) {
 let relay = null;
 try { relay = fs.readFileSync(path.join(root, 'relay', 'url.txt'), 'utf8').trim() || null; } catch (e) {}
 if (relay && !/^https:\/\/[a-z0-9.-]+(\/[a-z0-9._\/-]*)?$/i.test(relay)) { console.error('relay/url.txt must be one https URL'); process.exit(1); }
-const index = Object.assign({ v: L.COMMUNITY_VERSION, updated: newest, count: all.length }, relay ? { relay } : {}, { songs });
+// The key the apps send with each tap (relay/key.txt, the same text as the worker's APP_KEY secret).
+// Public on purpose: it only turns away scripts that find the relay's address on their own.
+let relayKey = null;
+try { relayKey = fs.readFileSync(path.join(root, 'relay', 'key.txt'), 'utf8').trim() || null; } catch (e) {}
+if (relayKey && !/^[A-Za-z0-9_-]{16,128}$/.test(relayKey)) { console.error('relay/key.txt must be 16-128 letters, digits, _ or -'); process.exit(1); }
+const index = Object.assign({ v: L.COMMUNITY_VERSION, updated: newest, count: all.length }, relay ? { relay } : {}, relay && relayKey ? { relayKey } : {}, { songs });
 console.log(`${all.length} songs OK.`);
 if (out) {
   fs.rmSync(out, { recursive: true, force: true });

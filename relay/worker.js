@@ -10,26 +10,18 @@
 // app had (if any), how that song was timed and the app version. Nothing about the listener;
 // the IP address is only used for the rate limit and is never stored or forwarded.
 //
+// Limits: one tap a minute from one address (LIMITER in wrangler.toml), at most DAILY_NEW_LIMIT
+// new songs a day from everyone together, and only taps carrying the app key (APP_KEY secret,
+// published to the apps in index.json; a speed bump against scripts that find this address, not
+// a lock: anyone reading index.json or the app has it).
+//
 // Setup: see README.md in this folder.
 
 export const REPO_DEFAULT = 'DinkySports/bleepify-lyrics';
 export const LABEL = 'missed-one';
+export const DAILY_NEW_DEFAULT = 200; // new fix requests (songs) a day, everyone together
 const MAX_REPORTS_PER_ISSUE = 25; // after this many, more taps add nothing new
 const DUR_TOL = 3;                 // seconds: the same version of a song
-const DAILY_NEW_DEFAULT = 200;     // new songs (issues) a day across everyone; DAILY_NEW in wrangler.toml
-
-/** How many new issues were opened today (UTC), and a way to count one more. Needs the CAP
- *  KV namespace; without it there's no daily cap. KV is eventually consistent, so the cap is
- *  approximate (a burst can go a little over), which is fine for this. */
-function dailyCap(env) {
-  if (!env.CAP) return null;
-  const key = 'new:' + new Date().toISOString().slice(0, 10);
-  const limit = Number(env.DAILY_NEW) || DAILY_NEW_DEFAULT;
-  return {
-    async full() { return Number(await env.CAP.get(key) || 0) >= limit; },
-    async add() { await env.CAP.put(key, String(Number(await env.CAP.get(key) || 0) + 1), { expirationTtl: 3 * 86400 }); }
-  };
-}
 
 const clean = (s, n) => String(s == null ? '' : s)
   .normalize('NFC')
@@ -110,10 +102,26 @@ async function findOpen(env, repo, r) {
   return null;
 }
 
+/** How many fix requests were opened today (UTC), everyone together. */
+async function openedToday(env, repo) {
+  const day = new Date().toISOString().slice(0, 10);
+  const q = encodeURIComponent(`repo:${repo} is:issue label:${LABEL} created:>=${day}`);
+  const res = await gh(env, `/search/issues?q=${q}&per_page=1`);
+  return res.total_count || 0;
+}
+
+/** Same length and contents, without leaking where they differ through timing. */
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
+  'Access-Control-Allow-Headers': 'Content-Type, X-Bleepify-Key'
 };
 const reply = (status, obj) => new Response(JSON.stringify(obj), { status, headers: Object.assign({ 'Content-Type': 'application/json' }, cors) });
 
@@ -124,6 +132,7 @@ export default {
     if (request.method === 'GET' && url.pathname === '/') return reply(200, { ok: true, service: 'bleepify-relay' });
     if (request.method !== 'POST' || url.pathname !== '/missed') return reply(404, { error: 'not found' });
     if (!env.GITHUB_TOKEN) return reply(503, { error: 'relay not configured' });
+    if (env.APP_KEY && !sameKey(request.headers.get('X-Bleepify-Key'), env.APP_KEY)) return reply(403, { error: 'not from the app' });
     if (Number(request.headers.get('Content-Length') || 0) > 4096) return reply(413, { error: 'too big' });
     if (env.LIMITER) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -138,11 +147,9 @@ export default {
     try {
       const open = await findOpen(env, repo, r);
       if (!open) {
-        const cap = dailyCap(env);
-        // over today's limit: "slow down", so the apps keep the tap and send it again later
-        if (cap && await cap.full()) return reply(429, { error: 'daily limit of new songs reached; try again tomorrow' });
+        const limit = Number(env.DAILY_NEW_LIMIT) || DAILY_NEW_DEFAULT;
+        if (await openedToday(env, repo) >= limit) return reply(429, { error: 'daily limit reached, try tomorrow' });
         const i = await gh(env, `/repos/${repo}/issues`, { method: 'POST', body: JSON.stringify(issueFor(r)) });
-        if (cap) await cap.add();
         return reply(200, { ok: true, issue: i.number, created: true });
       }
       if (open.comments >= MAX_REPORTS_PER_ISSUE) return reply(200, { ok: true, issue: open.number, full: true });
