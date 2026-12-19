@@ -55,7 +55,11 @@ if (errors.length) {
   console.error(`\n${errors.length} problem(s).`);
   process.exit(1);
 }
-const index = { v: L.COMMUNITY_VERSION, updated: newest, count: all.length, songs };
+// Where the apps send "Missed one" taps (relay/url.txt, written once the relay is deployed)
+let relay = null;
+try { relay = fs.readFileSync(path.join(root, 'relay', 'url.txt'), 'utf8').trim() || null; } catch (e) {}
+if (relay && !/^https:\/\/[a-z0-9.-]+(\/[a-z0-9._\/-]*)?$/i.test(relay)) { console.error('relay/url.txt must be one https URL'); process.exit(1); }
+const index = Object.assign({ v: L.COMMUNITY_VERSION, updated: newest, count: all.length }, relay ? { relay } : {}, { songs });
 console.log(`${all.length} songs OK.`);
 if (out) {
   fs.rmSync(out, { recursive: true, force: true });
