@@ -32,13 +32,17 @@ for (const fn of fs.readdirSync(path.join(root, 'songs')).filter(f => f.endsWith
   let timed = 0;
   r.lines.forEach((l, i) => {
     const at = `line ${i + 1}`;
-    for (const k of Object.keys(l)) if (!['t', 'h', 'n', 'w', 'e', 'm'].includes(k)) bad(`${at}: unknown field ${k} (lyric text isn't allowed)`);
+    for (const k of Object.keys(l)) if (!['t', 'h', 'n', 'w', 'e', 'm', 's'].includes(k)) bad(`${at}: unknown field ${k} (lyric text isn't allowed)`);
     if (!num(l.t) || typeof l.h !== 'string' || !/^[0-9a-f]{8}$/.test(l.h) || !Number.isInteger(l.n) || l.n < 0) bad(`${at}: needs t, h, n`);
     if (l.w != null) {
       if (!Array.isArray(l.w) || l.w.length !== l.n || !l.w.every(x => x === null || num(x))) bad(`${at}: w must have n entries (times or null)`);
       else timed += l.w.filter(x => x != null).length;
     }
     if (l.e != null && !num(l.e)) bad(`${at}: bad e`);
+    if (l.s != null) {
+      const masked = String(l.m || '').split(' ');
+      if (!Array.isArray(l.s) || !l.s.length || !l.s.every(j => Number.isInteger(j) && l.w && l.w[j] != null && masked[j] && masked[j] !== MASK)) bad(`${at}: s must list swears (word indexes) that have a time`);
+    }
     if (l.m != null) {
       const toks = String(l.m).split(' ');
       if (toks.length !== l.n) bad(`${at}: m must have n words`);
