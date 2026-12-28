@@ -16,6 +16,7 @@ This repo holds **timings only**. Each record lists, for each line of a song:
 | `w` | when each word starts (`null` where unknown) |
 | `e` | when the last timed word ends |
 | `m` | lines with a swear only: the swear words, with every other word masked as `•` |
+| `s` | lines with a swear only: which of those swears (word positions, counted from 0) have a reliable time, so the mute can be tighter. Left out where the time is shaky |
 
 The app lays these times back onto the lyrics it already gets from LRCLIB or YouTube Music by matching fingerprints. Song lyrics are copyrighted, so pull requests that add lyric text are rejected by the checks.
 
